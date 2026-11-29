@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة تقييم الإيبلز (ABLLS)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- شاشة تسجيل الدخول / إنشاء حساب معلم -->
+  <section id="auth-screen" class="auth-wrapper">
+    <div class="auth-card">
+      <div style="text-align:center; margin-bottom:18px;">
+        <span class="brand-badge">ABLLS</span>
+        <h1 style="font-size:1.35rem; font-weight:800; margin-top:10px;">منصة قياس مهارات الطفل</h1>
+        <p class="student-meta">دخول المعلمين لإدارة ملفات الطلاب وتقييم الإيبلز</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" id="tab-login" class="auth-tab active">تسجيل الدخول</button>
+        <button type="button" id="tab-signup" class="auth-tab">حساب جديد</button>
+      </div>
+
+      <div id="auth-error" class="error-text hidden"></div>
+
+      <form id="auth-form">
+        <div class="field-group">
+          <label for="auth-name">الاسم</label>
+          <input type="text" id="auth-name" placeholder="اسم المعلم / المعلمة" required />
+        </div>
+        <div class="field-group">
+          <label for="auth-email">البريد الإلكتروني</label>
+          <input type="email" id="auth-email" placeholder="teacher@example.com" required />
+        </div>
+        <div class="field-group">
+          <label for="auth-password">كلمة السر</label>
+          <input type="password" id="auth-password" placeholder="••••••••" required />
+        </div>
+        <button type="submit" id="auth-submit-btn" class="btn-primary" style="width:100%; margin-top:6px;">
+          تسجيل الدخول
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- واجهة التطبيق بعد تسجيل الدخول -->
+  <div id="app-shell" class="hidden">
+    <header class="topbar no-print">
+      <div class="brand">
+        <span class="brand-badge">ABLLS</span>
+        <span class="brand-title">تقييم مهارات الطفل</span>
+        <span id="mode-badge" class="mode-pill"></span>
+      </div>
+      <div class="topbar-actions">
+        <span id="topbar-teacher-name" class="teacher-pill"></span>
+        <button type="button" id="logout-btn" class="btn-secondary btn-sm">تسجيل الخروج</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- الصفحة الرئيسية: اسم المعلم وقائمة الطلاب -->
+      <section id="home-view">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="home-teacher-heading" class="card-title">قائمة الطلاب</h2>
+              <p class="student-meta">أضف طالباً جديداً أو اضغط على اسم الطالب لفتح ملفه وتقييمه</p>
+            </div>
+          </div>
+
+          <form id="add-student-form" class="add-student-row" style="margin-bottom:20px;">
+            <input type="text" id="new-student-name" placeholder="أدخل اسم الطالب الجديد..." required />
+            <button type="submit" class="btn-primary">+ إضافة طالب</button>
+          </form>
+
+          <div id="students-list" class="students-grid"></div>
+        </div>
+      </section>
+
+      <!-- صفحة الطالب وتقسيماتها الستة -->
+      <section id="student-view" class="hidden">
+        <div class="card no-print">
+          <div class="card-header" style="margin-bottom:0; padding-bottom:0; border-bottom:none;">
+            <div>
+              <button type="button" id="back-to-home-btn" class="btn-secondary btn-sm" style="margin-bottom:8px;">
+                → العودة لقائمة الطلاب
+              </button>
+              <h2 id="student-banner-name" class="card-title" style="font-size:1.3rem;"></h2>
+            </div>
+            <button type="button" id="export-pdf-btn" class="btn-success">
+              مشاركة / تصدير تقرير PDF
+            </button>
+          </div>
+        </div>
+
+        <nav class="subtabs no-print" aria-label="أقسام ملف الطالب">
+          <button type="button" class="subtab-btn active" data-tab="profile">ملف الطفل</button>
+          <button type="button" class="subtab-btn" data-tab="strengths">نقاط القوة والضعف</button>
+          <button type="button" class="subtab-btn" data-tab="plan">الخطة التربوية</button>
+          <button type="button" class="subtab-btn" data-tab="goals">الأهداف</button>
+          <button type="button" class="subtab-btn" data-tab="preassessment">تقييم الإيبلز القبلي</button>
+          <button type="button" class="subtab-btn" data-tab="grid">التقييم</button>
+        </nav>
+
+        <div id="subtab-content"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Firebase SDK (مجاني) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <!-- ملفات المشروع -->
+  <script src="firebase-config.js"></script>
+  <script src="ablls-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
