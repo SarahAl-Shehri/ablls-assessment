@@ -35,13 +35,26 @@ if (exportPdfBtn) {
   exportPdfBtn.classList.add("hidden", "no-print");
 }
 
-// ضبط التبويبات الفرعية: إزالة تبويب الأهداف المستقل (لدمجه داخل الخطة التربوية)، وتسمية "تقييم الإيبلز"، وإضافة "طباعة PDF"
+// ضبط التبويبات الفرعية وإضافة "الخطة الحالية" و"طباعة PDF"
 if (subtabsNav) {
   const goalsBtn = subtabsNav.querySelector('[data-tab="goals"]');
   if (goalsBtn) goalsBtn.remove();
 
   const planBtn = subtabsNav.querySelector('[data-tab="plan"]');
   if (planBtn) planBtn.textContent = "الخطة التربوية";
+
+  if (!subtabsNav.querySelector('[data-tab="current-plan"]')) {
+    const currentPlanBtn = document.createElement("button");
+    currentPlanBtn.type = "button";
+    currentPlanBtn.className = "subtab-btn";
+    currentPlanBtn.dataset.tab = "current-plan";
+    currentPlanBtn.textContent = "الخطة الحالية";
+    if (planBtn && planBtn.nextSibling) {
+      subtabsNav.insertBefore(currentPlanBtn, planBtn.nextSibling);
+    } else {
+      subtabsNav.appendChild(currentPlanBtn);
+    }
+  }
 
   const preBtn = subtabsNav.querySelector('[data-tab="preassessment"]');
   if (preBtn) preBtn.textContent = "تقييم الإيبلز";
@@ -58,7 +71,7 @@ if (subtabsNav) {
 
 const subtabButtons = document.querySelectorAll(".subtab-btn");
 
-// تنسيق الطباعة لضمان عدم انقسام الجدول/الأعمدة بشكل مشوه وظهور الألوان بوضوح
+// تنسيق الطباعة لضمان عدم انقسام الجدول/الأعمدة وظهور الألوان بوضوح
 const printStyleTag = document.createElement("style");
 printStyleTag.textContent = `
   @media print {
@@ -90,7 +103,8 @@ printStyleTag.textContent = `
     #student-view,
     .container,
     #subtab-content,
-    #pdf-report-sheet {
+    #pdf-report-sheet,
+    #current-plan-print-area {
       display: block !important;
       visibility: visible !important;
       position: static !important;
@@ -100,7 +114,8 @@ printStyleTag.textContent = `
       margin: 0 !important;
       padding: 0 !important;
     }
-    #pdf-report-sheet .card {
+    #pdf-report-sheet .card,
+    #current-plan-print-area .card {
       display: block !important;
       visibility: visible !important;
       overflow: visible !important;
@@ -109,6 +124,21 @@ printStyleTag.textContent = `
       border: 1px solid #cbd5e1 !important;
       margin-bottom: 12px !important;
       padding: 10px !important;
+    }
+    .current-plan-table {
+      width: 100% !important;
+      border-collapse: collapse !important;
+      font-size: 0.92rem !important;
+    }
+    .current-plan-table th,
+    .current-plan-table td {
+      border: 1px solid #94a3b8 !important;
+      padding: 8px 10px !important;
+      text-align: right !important;
+    }
+    .current-plan-table tr {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
     }
     .print-grid-scroll {
       overflow: visible !important;
@@ -124,19 +154,15 @@ printStyleTag.textContent = `
       width: 100% !important;
       gap: 14px !important;
     }
-    .print-domain-col {
-      break-inside: avoid !important;
-      page-break-inside: avoid !important;
-      margin-bottom: 12px !important;
-    }
-    .print-domain-block {
-      break-inside: avoid !important;
-      page-break-inside: avoid !important;
-      margin-bottom: 12px !important;
-    }
+    .print-domain-col,
+    .print-domain-block,
     .print-task-row {
       break-inside: avoid !important;
       page-break-inside: avoid !important;
+    }
+    .print-domain-col,
+    .print-domain-block {
+      margin-bottom: 12px !important;
     }
     .pdf-page-break {
       page-break-before: always !important;
@@ -214,6 +240,41 @@ function getRemainingTrashDays(deletedAtTs) {
   const elapsed = Date.now() - deletedMs;
   const remaining = Math.ceil((THIRTY_DAYS_MS - elapsed) / (24 * 60 * 60 * 1000));
   return Math.max(0, remaining);
+}
+
+// استخراج المهارات التي بدأ تقييمها الطفل وحالة إتقانها تلقائياً دون تعديل البيانات المحفوظة
+function getStartedSkillsRows(stepColors) {
+  const safeColors = stepColors || {};
+  const rows = [];
+
+  ABLLS_DOMAINS.forEach((domain) => {
+    domain.tasks.forEach((task) => {
+      const taskSteps = safeColors[task.id];
+      if (!taskSteps || typeof taskSteps !== "object") return;
+
+      const coloredKeys = Object.keys(taskSteps).filter((k) => Boolean(taskSteps[k]));
+      if (coloredKeys.length === 0) return;
+
+      // يعتبر الطفل متقناً للمهارة كاملة عند اكتمال تقييم جميع درجاتها من 1 إلى maxScore
+      const maxScore = Number(task.maxScore) || 0;
+      let isMastered = maxScore > 0;
+      for (let s = 1; s <= maxScore; s++) {
+        if (!taskSteps[String(s)]) {
+          isMastered = false;
+          break;
+        }
+      }
+
+      rows.push({
+        domainLabel: `${domain.code} - ${domain.title}`,
+        skillLabel: `${task.id}: ${task.name}`,
+        isMastered,
+        statusText: isMastered ? "أتقن" : "لم يتقن"
+      });
+    });
+  });
+
+  return rows;
 }
 
 function showToast(message) {
@@ -868,6 +929,73 @@ function renderSubtab() {
         }
         renderSubtab();
       });
+    });
+  } else if (activeSubtab === "current-plan") {
+    // الخطة الحالية: تعرض تلقائياً المهارات التي بدأ الطفل فيها فقط مع المجال والحالة وقابلية الطباعة
+    const startedRows = getStartedSkillsRows(st.stepColors);
+
+    subtabContent.innerHTML = `
+      <div class="card no-print" style="margin-bottom:16px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+        <div>
+          <h3 class="card-title" style="margin-bottom:4px;">الخطة الحالية</h3>
+          <p class="student-meta" style="margin:0;">تُضاف المجالات والمهارات هنا تلقائياً عند بدء تقييم الطفل فيها، وتُحدَّث الحالة تلقائياً عند إتقان المهارة كاملة.</p>
+        </div>
+        <button type="button" id="print-current-plan-btn" class="btn-primary">
+          طباعة الخطة الحالية
+        </button>
+      </div>
+
+      <div id="current-plan-print-area">
+        <div class="card">
+          <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
+            <h3 style="margin:0 0 4px; font-size:1.15rem;">الخطة الحالية للطالب: ${escapeHtml(st.name)}</h3>
+            <p class="student-meta" style="margin:0;">العمر: ${escapeHtml(st.profile?.age || "غير محدد")} | التشخيص: ${escapeHtml(st.profile?.diagnosis || "غير محدد")}</p>
+          </div>
+
+          ${
+            startedRows.length
+              ? `
+              <div style="overflow-x:auto;">
+                <table class="current-plan-table" style="width:100%; border-collapse:collapse; text-align:right;">
+                  <thead>
+                    <tr style="background:#f1f5f9;">
+                      <th style="border:1px solid #cbd5e1; padding:10px 12px; width:26%;">المجال</th>
+                      <th style="border:1px solid #cbd5e1; padding:10px 12px; width:54%;">المهارة</th>
+                      <th style="border:1px solid #cbd5e1; padding:10px 12px; width:20%;">الحالة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${startedRows
+                      .map(
+                        (row) => `
+                        <tr>
+                          <td style="border:1px solid #cbd5e1; padding:9px 12px; font-weight:700; color:#0f172a;">
+                            ${escapeHtml(row.domainLabel)}
+                          </td>
+                          <td style="border:1px solid #cbd5e1; padding:9px 12px; color:#1e293b;">
+                            ${escapeHtml(row.skillLabel)}
+                          </td>
+                          <td style="border:1px solid #cbd5e1; padding:9px 12px;">
+                            <span style="display:inline-block; padding:4px 12px; border-radius:999px; font-weight:700; font-size:0.85rem; background-color:${row.isMastered ? "#dcfce7" : "#fef3c7"}; color:${row.isMastered ? "#166534" : "#92400e"}; border:1px solid ${row.isMastered ? "#86efac" : "#fcd34d"};">
+                              ${row.statusText}
+                            </span>
+                          </td>
+                        </tr>
+                      `
+                      )
+                      .join("")}
+                  </tbody>
+                </table>
+              </div>
+            `
+              : `<p class="student-meta" style="margin:0;">لم يتم البدء بتقييم أي مهارة لهذا الطفل بعد. عند تلوين أي درجة في تبويب "تقييم الإيبلز" ستظهر هنا تلقائياً.</p>`
+          }
+        </div>
+      </div>
+    `;
+
+    document.getElementById("print-current-plan-btn").addEventListener("click", () => {
+      window.print();
     });
   } else if (activeSubtab === "preassessment") {
     const stepColors = st.stepColors || {};
